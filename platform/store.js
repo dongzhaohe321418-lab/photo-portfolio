@@ -4,13 +4,13 @@
 //   people/<uid>/sets/<id>    a public set of photos
 //   people/<uid>/shows/<id>   an exhibition
 //   people/<uid>/notes/<id>   a comment { on: "<uid>/<set>", text, at }
-//   data/users/<uid>/...      saved photos and private sets, readable only by that person
+//   data/users/<uid>/...      saved photos and follows and private sets, readable only by that person
 const Store = (() => {
   const S = {
     status: "loading", // loading | ready | offline
     me: null, owner: false, canWrite: null,
     people: new Map([[SEED.person.id, SEED.person]]),
-    saved: new Set(),
+    saved: new Set(), following: new Set(),
   };
   const seedSets = SEED.sets.map((s) => ({ ...s, by: SEED.person.id }));
   const seedShows = SEED.shows.map((s) => ({ ...s, by: SEED.person.id }));
@@ -24,6 +24,7 @@ const Store = (() => {
     set(k, v) { try { localStorage.setItem("kpt." + k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
   S.saved = new Set(local.get("saved", []));
+  S.following = new Set(local.get("following", []));
 
   let queued = false;
   const changed = () => {
@@ -68,6 +69,7 @@ const Store = (() => {
         priv.clear();
         for (const d of snap.docs) {
           if (d.id === "saved") S.saved = new Set(list(d.data().ids));
+          else if (d.id === "following") S.following = new Set(list(d.data().ids));
           else if (d.id.startsWith("set-")) priv.set(d.id, { ...d.data(), id: d.id.slice(4), by: S.me, hidden: true });
         }
         for (const [id, on] of early) on ? S.saved.add(id) : S.saved.delete(id);
@@ -94,13 +96,22 @@ const Store = (() => {
     return on;
   }
 
+  function follow(id) {
+    const on = !S.following.has(id);
+    on ? S.following.add(id) : S.following.delete(id);
+    if (db && S.me) savedTail = savedTail.then(() => db.doc(`data/users/${S.me}/following`).set({ ids: [...S.following] })).catch(() => {});
+    else local.set("following", [...S.following]);
+    changed();
+    return on;
+  }
+
   const when = (s) => s.at ?? Date.parse(s.date) ?? 0; // newest post first
   const where = (set) => (set.hidden ? `data/users/${S.me}/set-${set.id}` : `people/${S.me}/sets/${set.id}`);
   const strip = ({ id, by, hidden, ...rest }) => JSON.parse(JSON.stringify(rest));
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 
   return {
-    S, local, start, save, newId,
+    S, local, start, save, follow, newId,
     canPost: () => !!(db && assets && S.me && S.canWrite !== false),
     canHang: () => !!(db && S.me && S.canWrite !== false),
     mine: (x) => x.by === S.me || (S.owner && x.by === SEED.person.id),
@@ -108,6 +119,7 @@ const Store = (() => {
     sets: () => [...sets.values(), ...priv.values(), ...seedSets].sort((a, b) => when(b) - when(a)),
     shows: () => [...shows.values(), ...seedShows],
     notes: (key) => [...notes.values()].filter((n) => n.on === key).sort((a, b) => a.at - b.at),
+    allNotes: () => [...notes.values()].sort((a, b) => b.at - a.at),
     addNote: (on, text) => db.doc(`people/${S.me}/notes/${newId()}`).set({ on, text, at: Date.now() }),
     dropNote: (n) => db.doc(`people/${S.me}/notes/${n.id}`).delete(),
     person: (id) => S.people.get(id) ?? {},

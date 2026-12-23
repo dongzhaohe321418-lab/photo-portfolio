@@ -3,7 +3,7 @@
 const SEED = {
   person: { id: "opening", name: "光与影", bio: "新西兰、悉尼、日本、英国" },
   sets: [
-    { id: "ely", kind: "work", title: "伊利大教堂", date: "2026-02-01", place: "伊利", medium: "digital", photos: [
+    { id: "ely", kind: "daily", title: "伊利大教堂", date: "2026-02-01", place: "伊利", medium: "digital", photos: [
       {"id": "dsc-4634", "t": "教堂穹顶", "w": 1066, "h": 1600, "big": 1066, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "24mm f/4 1/25s ISO 900", "color": "rgb(42 27 13)"},
       {"id": "dsc-4700", "t": "大教堂长廊", "w": 1600, "h": 2400, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "24mm f/4 1/25s ISO 560", "color": "rgb(50 28 9)"},
       {"id": "dsc-4665", "t": "彩窗与拱廊", "w": 1600, "h": 1066, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "38mm f/4 1/40s ISO 800", "color": "rgb(46 28 9)"},
@@ -22,12 +22,12 @@ const SEED = {
       {"id": "dsc-4078", "t": "峡湾深谷", "w": 1600, "h": 1066, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "47mm f/9 1/200s ISO 64", "color": "rgb(96 100 99)"},
       {"id": "dsc-4092", "t": "山影下的船", "w": 1600, "h": 899, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "120mm f/7.1 1/800s ISO 64", "color": "rgb(56 63 78)"},
     ] },
-    { id: "southern-sky", kind: "work", title: "新西兰南岛的夜", date: "2025-12-22", place: "新西兰南岛", medium: "digital", photos: [
+    { id: "southern-sky", kind: "daily", title: "新西兰南岛的夜", date: "2025-12-22", place: "新西兰南岛", medium: "digital", photos: [
       {"id": "dsc-3747", "t": "星空下的小镇", "w": 1600, "h": 1066, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "24mm f/13 30s ISO 3200", "color": "rgb(44 41 25)"},
       {"id": "dsc-3143", "t": "银河与天文台", "w": 1600, "h": 1066, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "24mm f/4 30s ISO 4000", "color": "rgb(40 48 46)"},
       {"id": "dsc-3714", "t": "夜航", "w": 1600, "h": 899, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "120mm f/4 1/125s ISO 5600", "color": "rgb(36 40 52)"},
     ] },
-    { id: "cook", kind: "daily", title: "去库克山的路上", date: "2025-12-21", place: "新西兰南岛", medium: "digital", photos: [
+    { id: "cook", kind: "work", title: "去库克山的路上", date: "2025-12-21", place: "新西兰南岛", medium: "digital", photos: [
       {"id": "dsc-3240", "t": "河谷与雪山", "w": 1600, "h": 1066, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "70mm f/16 1/4000s ISO 4000", "color": "rgb(97 109 119)"},
       {"id": "dsc-3165", "t": "碧蓝湖畔", "w": 1600, "h": 899, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "73mm f/16 1/4000s ISO 4000", "color": "rgb(95 125 138)"},
       {"id": "dsc-3176", "t": "蜿蜒山路", "w": 1600, "h": 899, "big": 1080, "cam": "Nikon Z 7II", "lens": "Nikkor Z 24-120mm f/4 S", "exp": "91mm f/18 1/2000s ISO 4000", "color": "rgb(98 102 74)"},
@@ -62,7 +62,7 @@ const SEED = {
     { id: "tokyo-2", kind: "daily", title: "东京夜色", date: "2025-06-30", place: "东京", medium: "digital", photos: [
       {"id": "img-5551", "t": "东京夜色", "w": 1600, "h": 2850, "big": 1080, "cam": "Canon EOS M50", "lens": "EF-M 15-45mm f/3.5-6.3 IS STM", "exp": "45mm f/6.3 1/10s ISO 400", "color": "rgb(44 46 54)"},
     ] },
-    { id: "tokyo-1", kind: "daily", title: "东京", date: "2025-06-15", place: "东京", medium: "digital", photos: [
+    { id: "tokyo-1", kind: "work", title: "东京", date: "2025-06-15", place: "东京", medium: "digital", photos: [
       {"id": "img-4759", "t": "涩谷十字路口", "w": 1600, "h": 2400, "big": 1080, "cam": "Canon EOS M50", "lens": "EF-M 15-45mm f/3.5-6.3 IS STM", "exp": "45mm f/6.3 1/500s", "color": "rgb(98 99 107)"},
       {"id": "img-4841", "t": "神社酒樽", "w": 1600, "h": 1066, "big": 1080, "cam": "Canon EOS M50", "lens": "EF-M 15-45mm f/3.5-6.3 IS STM", "exp": "45mm f/6.3 1/500s", "color": "rgb(60 58 49)"},
       {"id": "img-4880", "t": "巷口电车", "w": 1600, "h": 2400, "big": 1080, "cam": "Canon EOS M50", "lens": "EF-M 15-45mm f/3.5-6.3 IS STM", "exp": "45mm f/6.3 1/100s", "color": "rgb(96 107 115)"},

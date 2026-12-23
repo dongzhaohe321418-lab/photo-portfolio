@@ -16,12 +16,16 @@ const stock = (set) => (set.medium === "film" ? set.film || "胶片" : "");
 const has = (ids) => ids.filter((id) => index.has(id));
 const key = (set) => `${set.by}/${set.id}`;
 const ids = (sets) => sets.flatMap((s) => s.photos.map((p) => p.id));
+const stage = (p) => Math.min(2.3, Math.max(0.5625, ratio(p))); // how tall a post may stand
+const light = (id) => { const c = /^rgb\((\d+) (\d+) (\d+)\)$/.exec(index.get(id).p.color ?? ""); return c ? +c[1] + +c[2] + +c[3] : 300; };
+const brightest = (list) => list.slice(0, 24).reduce((a, b) => (light(b) > light(a) ? b : a));
+const spread = (list, n) => (list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]));
 const caption = (p, set) => p.t || set.title || "";
 const open = () => Store.sets().filter((s) => !s.hidden);
 
-// A person's picture is the first photo they posted.
+// A person's picture is the cover of their latest work.
 function face(el, id) {
-  const p = Store.sets().find((s) => s.by === id && !s.hidden)?.photos[0];
+  const theirs = Store.sets().filter((s) => s.by === id && !s.hidden), p = (theirs.find((s) => s.kind !== "daily") ?? theirs[0])?.photos[0];
   el.style.backgroundImage = p ? `url("${small(p)}")` : "";
   el.textContent = p ? "" : (Store.person(id).name ?? "").slice(0, 1);
 }
@@ -29,42 +33,41 @@ const faceHTML = (id) => `<b class="face" data-face="${esc(id)}"></b>`;
 const faces = (root) => root.querySelectorAll("[data-face]").forEach((el) => face(el, el.dataset.face));
 const thumb = (id, act, i, extra = "") => { const { p, set } = index.get(id); return `<button type="button" data-act="${act}" data-i="${i}" data-id="${esc(id)}" aria-label="${esc(caption(p, set) || "照片")}" ${extra}><img src="${small(p)}" alt="" loading="lazy" decoding="async"></button>`; };
 const grid = (list, act) => `<div class="grid">${list.map((id, i) => thumb(id, act, i)).join("")}</div>`;
-const heart = (id) => `<button type="button" class="like" data-act="like" data-id="${esc(id)}" aria-pressed="${S.saved.has(id)}" aria-label="收藏">${icon("heart")}</button>`;
+const heart = (id) => `<button type="button" class="ic like" data-act="like" data-id="${esc(id)}" aria-pressed="${S.saved.has(id)}" aria-label="收藏">${icon("heart")}</button>`;
 
 // ---------- home ----------
-const lists = {}; // what each page last drew, for the viewer to walk through
-const asList = (set) => ({ key: key(set), set, ids: set.photos.map((p) => p.id) });
+const lists = {}; // what each page last drew, for the full-screen views to walk through
+let feedOf = "new";
 
 function drawHome() {
-  const all = open(), daily = all.filter((s) => s.kind === "daily"), work = all.filter((s) => s.kind !== "daily");
+  const all = open(), daily = all.filter((s) => s.kind === "daily");
+  const work = all.filter((s) => s.kind !== "daily" && (feedOf === "new" || S.following.has(s.by)));
   daily.sort((a, b) => seen.has(key(a)) - seen.has(key(b)));
-  lists.daily = daily.map(asList); lists.feed = work.map(asList);
+  lists.daily = daily; lists.feed = work;
   const at = new Map([...document.querySelectorAll("#home .slides")].map((el) => [el.dataset.key, el.scrollLeft]));
+  const row = $("home").querySelector(".dailies")?.scrollLeft ?? 0;
   $("home").innerHTML = `<div class="dailies"><button type="button" data-act="post" data-kind="daily"><span class="ring add">${icon("add")}</span><span>发日常</span></button>${daily.map((s, n) => `
-    <button type="button" data-act="daily" data-n="${n}"><span class="ring ${seen.has(key(s)) ? "" : "new"}"><img src="${small(s.photos[0])}" alt=""></span><span>${esc(s.title || name(s.by))}</span></button>`).join("")}</div>` +
-    work.map((s, n) => {
-      const c = s.photos[0], many = s.photos.length > 1, notes = Store.notes(key(s)).length;
-      const chips = [["film", stock(s)], ["cam", c.cam], ["lens", c.lens]].filter((x) => x[1]);
-      return `<article class="card" data-n="${n}"><div class="who">${faceHTML(s.by)}<p><strong>${esc(name(s.by))}</strong><span>${esc([s.place, day(s.date)].filter(Boolean).join("，"))}</span></p></div>
-        <div class="deck"><div class="slides" data-key="${esc(key(s))}" style="--r:${Math.min(2.3, Math.max(0.6667, ratio(c)))}">${s.photos.map((p, i) => `<button type="button" data-act="feed" data-n="${n}" data-i="${i}" aria-label="全屏看：${esc(caption(p, s) || `第 ${i + 1} 张`)}"><img src="${large(p)}" alt="${esc(caption(p, s))}" ${n + i > 1 ? 'loading="lazy"' : ""} decoding="async"></button>`).join("")}</div>
+    <button type="button" data-act="daily" data-n="${n}" data-key="${esc(key(s))}"><span class="ring ${seen.has(key(s)) ? "" : "new"}"><img src="${small(s.photos[0])}" alt=""></span><span>${esc(s.title || name(s.by))}</span></button>`).join("")}</div>
+    <div class="switch">${[["new", "最新"], ["follow", "关注"]].map(([k, t]) => `<button type="button" data-act="feedOf" data-v="${k}" aria-pressed="${feedOf === k}">${t}</button>`).join("")}</div>` +
+    (work.length ? `<div class="feed">${work.map((s, n) => {
+      const c = s.photos[0], many = s.photos.length > 1, kit = stock(s) || c.cam;
+      return `<article class="card" data-n="${n}"><div class="deck"><div class="slides" data-key="${esc(key(s))}" style="--r:${stage(c)}">${s.photos.map((p, i) => `<button type="button" data-act="feed" data-n="${n}" data-i="${i}" data-id="${esc(p.id)}" aria-label="全屏看：${esc(caption(p, s) || `第 ${i + 1} 张`)}"><img src="${large(p)}" alt="${esc(caption(p, s))}" ${n + i > 1 ? 'loading="lazy"' : ""} decoding="async"></button>`).join("")}</div>
           ${many ? `<span class="nth">1/${s.photos.length}</span>` : ""}<svg class="pop"><use href="#i-heart"/></svg></div>
-        <div class="acts">${heart(c.id)}<button type="button" data-act="notes" data-key="${esc(key(s))}" aria-label="留言">${icon("note")}</button>${many ? `<span class="dots">${s.photos.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</span>` : ""}<button type="button" class="last" data-act="info" data-id="${esc(c.id)}" aria-label="拍摄信息">${icon("info")}</button></div>
-        ${s.title ? `<div class="text"><h2>${esc(s.title)}</h2></div>` : ""}
-        ${chips.length ? `<div class="chips">${chips.map(([k, t]) => `<button type="button" data-act="gear" data-k="${k}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>` : ""}
-        ${notes ? `<button type="button" class="more" data-act="notes" data-key="${esc(key(s))}">看全部 ${notes} 条留言</button>` : ""}</article>`;
-    }).join("");
-  for (const el of document.querySelectorAll("#home .slides")) { if (at.get(el.dataset.key)) el.scrollLeft = at.get(el.dataset.key); el.addEventListener("scroll", () => slid(el), { passive: true }); }
+        <div class="under"><div><h2>${esc(s.title || c.t || "无题")}</h2><p><button type="button" data-act="person" data-id="${esc(s.by)}">${esc(name(s.by))}</button>${kit ? `，<button type="button" data-act="gear" data-k="${stock(s) ? "film" : "cam"}" data-v="${esc(kit)}">${esc(kit)}</button>` : ""}</p></div>${heart(c.id)}</div></article>`;
+    }).join("")}</div>` : `<div class="empty"><p>${feedOf === "follow" ? "关注几位喜欢的作者，他们的作品会出现在这里。" : "这里还没有作品。"}</p></div>`);
+  $("home").querySelector(".dailies").scrollLeft = row;
+  for (const el of document.querySelectorAll("#home .slides")) { if (at.get(el.dataset.key)) { el.scrollLeft = at.get(el.dataset.key); slid(el); } el.addEventListener("scroll", () => slid(el), { passive: true }); }
+  $("open-news").classList.toggle("dot", news().some((n) => n.at > local.get("newsAt", 0)));
 }
-// The buttons under a post follow whichever photo is showing.
+// The heart and the count follow whichever photo is showing.
 function slid(el) {
-  const i = Math.round(el.scrollLeft / el.clientWidth), card = el.closest(".card"), l = lists.feed[card.dataset.n];
-  if (!l?.ids[i] || +el.dataset.i === i) return;
+  const i = Math.round(el.scrollLeft / el.clientWidth), card = el.closest(".card"), set = lists.feed[card.dataset.n], p = set?.photos[i];
+  if (!p || +(el.dataset.i ?? 0) === i) return;
   el.dataset.i = i;
-  card.querySelector(".nth").textContent = `${i + 1}/${l.ids.length}`;
-  card.querySelectorAll(".dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+  if (innerWidth < 800) el.style.setProperty("--r", stage(p)); // the post grows or shrinks to fit the photo
+  card.querySelector(".nth").textContent = `${i + 1}/${set.photos.length}`;
   const like = card.querySelector(".like");
-  like.dataset.id = card.querySelector('[data-act="info"]').dataset.id = l.ids[i];
-  like.setAttribute("aria-pressed", S.saved.has(l.ids[i]));
+  like.dataset.id = p.id; like.setAttribute("aria-pressed", S.saved.has(p.id));
 }
 
 // ---------- discover ----------
@@ -76,12 +79,22 @@ function gather(k) {
   for (const [id, { p, set }] of index) if (!set.hidden) { const t = valueOf(k, p, set); if (t) m.set(t, [...(m.get(t) ?? []), id]); }
   return [...m].sort((a, b) => b[1].length - a[1].length);
 }
+const backRow = (inner) => `<div class="sub"><button type="button" data-act="unlook" aria-label="返回">${icon("back")}</button>${inner}</div>`;
+function stockRows(q = "") {
+  const shot = new Map(gather("film")), known = new Set(FILMS.map((f) => f.name));
+  const all = [...FILMS, ...[...shot.keys()].filter((n) => !known.has(n)).map((n) => ({ name: n }))].filter((f) => f.name.toLowerCase().includes(q));
+  all.sort((a, b) => (shot.get(b.name)?.length ?? 0) - (shot.get(a.name)?.length ?? 0));
+  return all.map((f) => { const pics = shot.get(f.name) ?? []; return `<button type="button" data-act="gear" data-k="film" data-v="${esc(f.name)}"><i style="${pics.length ? `background-image:url('${small(index.get(pics[0]).p)}')` : ""}">${pics.length ? "" : f.iso ?? ""}</i><span><strong>${esc(f.name)}</strong><small>${esc([f.type, pics.length ? `${pics.length} 张样片` : "等第一张样片"].filter(Boolean).join("，"))}</small></span></button>`; });
+}
 function drawFind() {
   const el = $("find");
+  if (looking?.k === "stocks") { el.innerHTML = `${backRow(`<h2>全部胶卷</h2>`)}<div class="stocks">${stockRows().join("")}</div>`; return; }
   if (looking) {
-    const list = gather(looking.k).find(([t]) => t === looking.v)?.[1] ?? [];
-    lists.find = [{ ids: list, title: looking.v }];
-    el.innerHTML = `<div class="sub"><button type="button" data-act="unlook" aria-label="返回">${icon("back")}</button><div><h2>${esc(looking.v)}</h2><p class="quiet">${GEAR[looking.k]}，${list.length} 张照片</p></div></div>${grid(list, "find")}`;
+    const list = gather(looking.k).find(([t]) => t === looking.v)?.[1] ?? [], f = looking.k === "film" && FILMS.find((x) => x.name === looking.v);
+    lists.find = list;
+    el.innerHTML = backRow(`<div><h2>${esc(looking.v)}</h2><p class="quiet">${GEAR[looking.k]}，${list.length} 张照片</p></div>`) +
+      (f ? `<div class="facts"><span>ISO ${f.iso}</span><span>${f.type}</span><span>${f.process} 冲洗</span></div>` : "") +
+      (list.length ? grid(list, "find") : `<div class="empty"><p>还没有人用它发过照片。你来发第一张样片？</p><button type="button" class="main" data-act="post" data-film="${esc(looking.v)}">发胶片</button></div>`);
     return;
   }
   if (!el.querySelector("#q")) {
@@ -95,14 +108,17 @@ function results() {
   const q = words.trim().toLowerCase(), out = $("q-out");
   if (q) {
     const list = [...index].filter(([, { p, set }]) => !set.hidden && [p.t, set.title, set.place, stock(set), set.format, p.cam, p.lens, name(set.by)].some((t) => t?.toLowerCase().includes(q))).map(([id]) => id);
-    lists.find = [{ ids: list, title: words.trim() }];
-    out.innerHTML = list.length ? grid(list, "find") : `<p class="empty">没有找到“${esc(words.trim())}”。换个词试试，比如胶卷型号或城市。</p>`;
+    const films = stockRows(q), people = [...S.people.values()].filter((x) => x.name?.toLowerCase().includes(q));
+    lists.find = list;
+    out.innerHTML = (people.length ? `<div class="stocks">${people.map((x) => `<button type="button" data-act="person" data-id="${esc(x.id)}">${faceHTML(x.id)}<span><strong>${esc(x.name)}</strong><small>${esc(x.bio)}</small></span></button>`).join("")}</div>` : "") +
+      (films.length ? `<div class="stocks">${films.join("")}</div>` : "") + (list.length ? grid(list, "find") : "") ||
+      `<p class="empty">没有找到“${esc(words.trim())}”。换个词试试，比如胶卷型号或城市。</p>`;
+    faces(out);
     return;
   }
-  out.innerHTML = Object.entries(GEAR).map(([k, t]) => {
+  out.innerHTML = `<h2 class="shelf-h">胶卷 <button type="button" class="all" data-act="stocks">全部 ${FILMS.length} 种</button></h2><div class="stocks">${stockRows().slice(0, 4).join("")}</div>` + ["cam", "place", "lens"].map((k) => {
     const g = gather(k);
-    if (!g.length) return k === "film" ? `<h2 class="shelf-h">胶卷</h2><div class="hint"><p>还没有人发胶片。发的时候写上胶卷型号，同一种胶卷的照片就会聚在这里，方便挑下一卷。</p><button type="button" class="main" data-act="post" data-film="1">发胶片</button></div>` : "";
-    return `<h2 class="shelf-h">${t}</h2><div class="shelf">${g.map(([v, list]) => `<button type="button" data-act="gear" data-k="${k}" data-v="${esc(v)}"><img src="${small(index.get(list[0]).p)}" alt="" loading="lazy"><strong>${esc(v)}</strong><span>${list.length} 张</span></button>`).join("")}</div>`;
+    return g.length ? `<h2 class="shelf-h">${GEAR[k]}</h2><div class="shelf">${g.map(([v, list]) => { const pic = brightest(list); return `<button type="button" data-act="gear" data-k="${k}" data-v="${esc(v)}"><img src="${small(index.get(pic).p)}" alt="" loading="lazy"><strong>${esc(v)}</strong><span>${list.length} 张</span></button>`; }).join("")}</div>` : "";
   }).join("");
 }
 
@@ -113,156 +129,277 @@ function drawShows() {
   $("shows").innerHTML = `<div class="bar"><h2>展览</h2><button type="button" class="plain" data-act="curate">办展</button></div>${posters(showing())}`;
 }
 
-// ---------- profile ----------
-let mineTab = "work";
+// ---------- profiles ----------
+const pages = { mine: "work", person: "work" };
+let whose = null;
+const count = (n, t) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
+function profile(where, sets, shows, { id, who, stats, action, tabs, none }) {
+  const all = { work: ids(sets.filter((s) => s.kind !== "daily")), daily: ids(sets.filter((s) => s.kind === "daily")), saved: has([...S.saved]).reverse() };
+  const now = pages[where];
+  lists[where] = all[now] ?? [];
+  return `<div class="me"><div>${faceHTML(id ?? "")}<dl>${stats}</dl></div><h2>${esc(who?.name || "还没有名字")}</h2><p>${esc(who?.bio || "")}</p>${action}</div>
+    <div class="pick-tab" style="grid-template-columns:repeat(${Object.keys(tabs).length},1fr)">${Object.entries(tabs).map(([k, t]) => `<button type="button" data-act="pageTab" data-w="${where}" data-v="${k}" aria-pressed="${now === k}">${t}</button>`).join("")}</div>` +
+    (now === "shows" ? (shows.length ? posters(shows) : `<div class="empty"><p>${none.shows}</p></div>`) : all[now].length ? grid(all[now], where) : `<div class="empty"><p>${none[now]}</p></div>`);
+}
 function drawMine() {
-  const sets = Store.sets().filter(Store.mine), shows = showing().filter(Store.mine), saved = has([...S.saved]).reverse();
-  const own = S.people.get(S.me), me = own?.name ? own : S.owner ? SEED.person : own;
-  const all = { work: ids(sets.filter((s) => s.kind !== "daily")), daily: ids(sets.filter((s) => s.kind === "daily")), saved };
-  lists.mine = [{ ids: all[mineTab] ?? [] }];
-  const none = { work: "发一组作品，这里就是你的主页。", daily: "随手拍的发到日常，会一直留在这里。", saved: "看到喜欢的点红心，就收进这里，只有你看得到。" };
-  $("mine").innerHTML = `<div class="me"><div>${faceHTML(S.owner && !sets.some((s) => s.by === S.me) ? SEED.person.id : S.me ?? "")}<dl><div><dt>照片</dt><dd>${ids(sets).length}</dd></div><div><dt>展览</dt><dd>${shows.length}</dd></div><div><dt>收藏</dt><dd>${saved.length}</dd></div></dl></div>
-    <h2>${esc(me?.name || "还没有名字")}</h2><p>${esc(me?.bio || "")}</p>
-    ${Store.canHang() ? `<button type="button" class="plain" data-act="me">编辑资料</button>` : S.status === "loading" ? "" : `<p class="quiet">现在只能看。登录并获得编辑权限后就能发布。</p>`}</div>
-    <div class="pick-tab">${Object.entries({ work: "作品", daily: "日常", shows: "展览", saved: "收藏" }).map(([k, t]) => `<button type="button" data-act="mineTab" data-v="${k}" aria-pressed="${mineTab === k}">${t}</button>`).join("")}</div>` +
-    (mineTab === "shows" ? (shows.length ? posters(shows) : `<div class="empty"><p>挑几张照片，就能办一个展。</p><button type="button" class="main" data-act="curate">办展</button></div>`)
-      : all[mineTab].length ? grid(all[mineTab], "mine") : `<div class="empty"><p>${none[mineTab]}</p>${mineTab === "saved" ? "" : `<button type="button" class="main" data-act="post" data-kind="${mineTab}">发布</button>`}</div>`);
+  const sets = Store.sets().filter(Store.mine), shows = showing().filter(Store.mine), own = S.people.get(S.me);
+  $("mine").innerHTML = profile("mine", sets, shows, {
+    id: myFace(), who: own?.name ? own : S.owner ? SEED.person : own,
+    stats: count(ids(sets).length, "照片") + count(shows.length, "展览") + count(S.following.size, "关注"),
+    action: Store.canHang() ? `<button type="button" class="plain" data-act="me">编辑资料</button>` : S.status === "loading" ? "" : `<p class="quiet">现在只能看。登录并获得编辑权限后就能发布。</p>`,
+    tabs: { work: "作品", daily: "日常", shows: "展览", saved: "收藏" },
+    none: { work: "发一组作品，这里就是你的主页。", daily: "随手拍的发到日常，会一直留在这里。", shows: "挑几张照片，就能办一个展。", saved: "看到喜欢的点红心，就收进这里，只有你看得到。" },
+  });
+}
+const followButton = (id) => (id === S.me || (S.owner && id === SEED.person.id) ? "" : `<button type="button" class="follow" data-act="follow" data-id="${esc(id)}" aria-pressed="${S.following.has(id)}">${S.following.has(id) ? "已关注" : "关注"}</button>`);
+function drawPerson() {
+  const sets = open().filter((s) => s.by === whose), shows = showing().filter((s) => s.by === whose);
+  $("person").innerHTML = backRow("") + profile("person", sets, shows, {
+    id: whose, who: Store.person(whose), stats: count(ids(sets).length, "照片") + count(shows.length, "展览") + count(sets.length, "组图"),
+    action: followButton(whose), tabs: { work: "作品", daily: "日常", shows: "展览" },
+    none: { work: "还没有发过作品。", daily: "还没有发过日常。", shows: "还没有办过展。" },
+  });
 }
 
-const PAGES = { home: drawHome, find: drawFind, shows: drawShows, mine: drawMine };
-let tab = "home";
+const PAGES = { home: drawHome, find: drawFind, shows: drawShows, mine: drawMine, person: drawPerson };
+let tab = "home", trail = [];
+const myFace = () => (S.owner && !Store.sets().some((s) => s.by === S.me) ? SEED.person.id : S.me);
 function draw() {
   index = new Map(Store.sets().flatMap((set) => (set.photos ?? []).map((p) => [p.id, { p, set }])));
   PAGES[tab]();
   faces($(tab));
-  face($("tab-face"), S.owner && !Store.sets().some((s) => s.by === S.me) ? SEED.person.id : S.me);
+  face($("tab-face"), myFace());
 }
-function go(t) {
+function go(t, y = 0) {
   tab = PAGES[t] ? t : "home";
   for (const k in PAGES) $(k).hidden = k !== tab;
   for (const b of document.querySelectorAll("[data-tab]")) b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
   draw();
-  scrollTo(0, 0);
+  scrollTo(0, y);
 }
+// Opening a person or a piece of gear remembers where you were.
+function visit(t, change) { trail.push({ tab, looking, whose, y: scrollY }); change(); if (t === "find") $("find").innerHTML = ""; go(t); }
+function goBack() { const b = trail.pop() ?? { tab: "home", looking: null, whose, y: 0 }; looking = b.looking; whose = b.whose; $("find").innerHTML = ""; go(b.tab, b.y); }
 
 // ---------- overlays ----------
-const back = [];
-function cover(el) { back.push(document.activeElement); $("app").inert = true; el.hidden = false; el.focus({ preventScroll: true }); document.body.style.overflow = "hidden"; }
+const back = [], layers = ["room", "photo", "story"];
+function cover(el) { back.push(document.activeElement); $("app").inert = true; for (const l of layers) if ($(l) !== el) $(l).inert = true; el.hidden = false; el.inert = false; el.focus({ preventScroll: true }); document.body.style.overflow = "hidden"; }
 function uncover(el) {
   el.hidden = true;
-  const other = !$("room").hidden || !$("viewer").hidden;
-  $("app").inert = other; $("room").inert = false;
-  if (!other) document.body.style.overflow = "";
+  const top = layers.map($).filter((l) => !l.hidden).pop();
+  if (top) top.inert = false; else { $("app").inert = false; document.body.style.overflow = ""; }
   back.pop()?.focus?.({ preventScroll: true });
 }
+function closeAll() { if (!$("photo").hidden) shut(true); if (!$("story").hidden) endStory(true); if (inRoom) leave(); }
 
-// ---------- full screen ----------
-const V = { lists: [], n: 0, i: 0, auto: false };
-const v = $("viewer"), vImg = $("v-img"), glow = v.querySelector(".glow");
-const curId = () => V.lists[V.n].ids[V.i], cur = () => index.get(curId());
+// A photo grows out of its thumbnail and shrinks back into it.
+const ease = "cubic-bezier(0.2, 0.75, 0.2, 1)";
+function fitted(p) { const W = innerWidth, H = innerHeight, w = Math.min(W, H * ratio(p)); return { left: (W - w) / 2, top: (H - w / ratio(p)) / 2, width: w, height: w / ratio(p) }; }
+const px = (r, radius = 0) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderRadius: `${radius}px` });
+const inView = (r) => r && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+function fly(src, a, b, ra, rb, done) {
+  const img = Object.assign(new Image(), { src, className: "flyer", alt: "" });
+  document.body.append(img);
+  const run = img.animate([px(a, ra), px(b, rb)], { duration: 300, easing: ease, fill: "forwards" });
+  run.onfinish = run.oncancel = () => { done(); requestAnimationFrame(() => img.remove()); };
+}
 
-function look(all, n, i, auto = false) {
-  V.lists = all.map((l) => ({ ...l, ids: has(l.ids) })); V.n = n; V.i = i; V.auto = auto; V.plays = auto;
-  if (!V.lists[n]?.ids.length) return;
-  if (!$("room").hidden) $("room").inert = true;
-  cover(v); bars(); show();
+// ---------- one photo ----------
+const P = { ids: [], i: 0 }, ph = $("photo"), scroller = ph.querySelector(".p-scroll"), hero = ph.querySelector(".p-hero"), screens = ph.querySelector(".screens");
+function view(list, i, from) {
+  P.ids = has(list); P.i = i;
+  if (!P.ids[i]) return;
+  const { p } = index.get(P.ids[i]), r = from?.getBoundingClientRect();
+  screens.innerHTML = P.ids.map((id, k) => `<div data-id="${esc(id)}"><img class="glow" src="${small(index.get(id).p)}" alt="" loading="lazy"><img class="fit" ${Math.abs(k - i) < 2 ? "" : 'loading="lazy"'} src="${large(index.get(id).p)}" alt="${esc(caption(index.get(id).p, index.get(id).set))}"></div>`).join("");
+  const settle = () => { scroller.scrollTop = 0; screens.scrollLeft = i * screens.clientWidth; tell(true); };
+  if (inView(r) && !calm.matches) {
+    ph.style.visibility = "hidden"; cover(ph); settle();
+    const veil = Object.assign(document.createElement("div"), { className: "veil" }); document.body.append(veil);
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, fill: "forwards" });
+    fly(from.currentSrc || small(p), r, fitted(p), 0, 0, () => { ph.style.visibility = ""; veil.remove(); });
+  } else { cover(ph); settle(); }
 }
-function bars() {
-  const l = V.lists[V.n];
-  $("v-bars").hidden = l.ids.length > 40;
-  $("v-bars").innerHTML = l.ids.map(() => "<i></i>").join("");
-  if (V.plays && l.key && !seen.has(l.key)) { seen.add(l.key); local.set("seen", [...seen]); }
-}
-function show() {
-  const { p, set } = cur(), auto = V.auto && !calm.matches;
-  v.classList.toggle("auto", auto); v.classList.add("loading");
-  vImg.onload = vImg.onerror = () => v.classList.remove("loading");
-  vImg.src = large(p); vImg.alt = caption(p, set); glow.src = small(p);
-  if (vImg.complete) v.classList.remove("loading");
-  face($("v-face"), set.by);
-  $("v-name").textContent = name(set.by);
-  $("v-sub").textContent = [set.place, day(set.date)].filter(Boolean).join("，");
-  $("v-title").textContent = caption(p, set);
-  $("v-gear").textContent = [stock(set), p.cam, p.exp].filter(Boolean).join("　");
-  $("v-play").hidden = !V.plays || calm.matches;
-  $("v-play").innerHTML = icon(auto ? "pause" : "play"); $("v-play").setAttribute("aria-label", auto ? "暂停" : "播放");
-  $("v-like").setAttribute("aria-pressed", S.saved.has(curId())); $("v-like").setAttribute("aria-label", "收藏");
-  [...$("v-bars").children].forEach((b, k) => { b.className = k < V.i ? "done" : ""; if (k === V.i) { void b.offsetWidth; b.className = "now"; } });
-  const next = V.lists[V.n].ids[V.i + 1] ?? V.lists[V.n + 1]?.ids[0];
-  if (next) new Image().src = large(index.get(next).p);
-}
-function step(d) {
-  let i = V.i + d, n = V.n;
-  if (i < 0 || i >= V.lists[n].ids.length) {
-    n += d;
-    while (V.lists[n] && !V.lists[n].ids.length) n += d;
-    if (!V.lists[n]) { if (d > 0) closeViewer(); return; }
-    i = d > 0 ? 0 : V.lists[n].ids.length - 1;
-  }
-  const moved = n !== V.n;
-  V.n = n; V.i = i;
-  if (moved) bars();
-  show();
-}
-function closeViewer() { v.classList.remove("held", "paused"); uncover(v); draw(); }
-
-// Tap left or right to turn, hold to pause and clear the screen, swipe to turn or leave.
-{
-  const stage = v.querySelector(".stage");
-  let from = null, hold;
-  stage.addEventListener("pointerdown", (e) => {
-    if (e.button) return;
-    from = { x: e.clientX, y: e.clientY };
-    stage.setPointerCapture(e.pointerId);
-    hold = setTimeout(() => { if (from) { from.held = true; v.classList.add("held"); } }, 240);
-  });
-  stage.addEventListener("pointerup", (e) => {
-    clearTimeout(hold);
-    if (!from) return;
-    const dx = e.clientX - from.x, dy = e.clientY - from.y, { held } = from;
-    from = null; v.classList.remove("held");
-    if (Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx)) return dy > 0 ? closeViewer() : info(curId());
-    if (Math.abs(dx) > 45) return step(dx < 0 ? 1 : -1);
-    if (!held) step(e.clientX < innerWidth * 0.33 ? -1 : 1);
-  });
-  stage.addEventListener("pointercancel", () => { clearTimeout(hold); from = null; v.classList.remove("held"); });
-  stage.addEventListener("contextmenu", (e) => e.preventDefault());
-}
-$("v-bars").addEventListener("animationend", () => step(1));
-$("v-prev").onclick = () => step(-1);
-$("v-next").onclick = () => step(1);
-$("v-close").onclick = closeViewer;
-$("v-play").onclick = () => { V.auto = !V.auto; show(); };
-$("v-like").onclick = () => $("v-like").setAttribute("aria-pressed", Store.save(curId()));
-$("v-info").onclick = () => info(curId());
-$("v-note").onclick = () => openNotes(key(cur().set));
-
-// ---------- photo details and comments ----------
-let about = null;
-function info(id) {
-  about = id;
-  const { p, set } = index.get(id);
-  const rows = [["作者", name(set.by)], ["日期", day(set.date)], ["地点", set.place], ["胶卷", stock(set)], ["画幅", set.format], ["迫冲", set.push], ["冲扫", set.lab], ["相机", p.cam], ["镜头", p.lens], ["曝光", p.exp]];
-  $("info").firstElementChild.innerHTML = `<h2>${esc(caption(p, set) || "拍摄信息")}</h2><dl>${rows.filter((r) => r[1]).map(([k, t]) => `<dt>${k}</dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row">
-    ${[["film", stock(set), "同一种胶卷"], ["cam", p.cam, "同一台相机"], ["place", set.place, "同一个地方"]].filter((x) => x[1]).map(([k, t, l]) => `<button type="button" class="plain" data-act="gear" data-k="${k}" data-v="${esc(t)}">${l}</button>`).join("")}
-    ${Store.editable(set) ? `<button type="button" class="plain" data-act="edit-set">修改</button><button type="button" class="warn" data-act="drop-set">删除这一组</button>` : ""}</div>`;
-  v.classList.add("paused"); $("info").showModal();
+function tell(force) {
+  const i = Math.max(0, Math.min(P.ids.length - 1, Math.round(screens.scrollLeft / (screens.clientWidth || 1))));
+  if (!force && i === P.i) return;
+  if (!force) P.i = i;
+  const id = P.ids[P.i], { p, set } = index.get(id);
+  $("p-t").textContent = caption(p, set) || "无题";
+  $("p-s").textContent = [name(set.by), stock(set) || p.cam].filter(Boolean).join("，");
+  $("p-n").textContent = P.ids.length > 1 ? `${P.i + 1}/${P.ids.length}` : ""; $("p-n").hidden = P.ids.length < 2;
+  $("p-like").setAttribute("aria-pressed", S.saved.has(id));
+  $("p-prev").hidden = P.i === 0; $("p-next").hidden = P.i === P.ids.length - 1;
+  about(id);
 }
 let noteKey = "";
-function openNotes(k) { noteKey = k; $("n-msg").textContent = ""; $("n-text").value = ""; drawNotes(); v.classList.add("paused"); $("notes").showModal(); }
+function about(id) {
+  const { p, set } = index.get(id), kit = stock(set) ? "film" : p.cam ? "cam" : "place";
+  const row = (k, t, link) => (!t ? "" : link ? `<button type="button" data-act="gear" data-k="${link}" data-v="${esc(t)}"><span>${k}</span><b>${esc(t)}</b>${icon("next")}</button>` : `<div><span>${k}</span><b>${esc(t)}</b></div>`);
+  $("p-about").innerHTML = `<div class="by"><button type="button" data-act="person" data-id="${esc(set.by)}">${faceHTML(set.by)}<span>${esc(name(set.by))}</span></button>${followButton(set.by)}</div>
+    <h2>${esc(caption(p, set) || "无题")}</h2><p class="quiet">${esc([p.t && set.title !== p.t ? set.title : "", day(set.date)].filter(Boolean).join("，"))}</p>
+    <div class="spec">${row("胶卷", stock(set), set.film ? "film" : "")}${row("画幅", set.format)}${row("相机", p.cam, "cam")}${row("镜头", p.lens, "lens")}${row("曝光", p.exp)}${row("地点", set.place, "place")}</div>
+    ${set.lab || set.push ? `<div class="spec">${row("冲扫", set.lab)}${row("迫冲", set.push)}</div>` : ""}
+    ${Store.editable(set) ? `<div class="row"><button type="button" class="plain" data-act="edit-set">修改</button><button type="button" class="warn" data-act="drop-set">删除这一组</button></div>` : ""}`;
+  const value = valueOf(kit, p, set), like = spread((gather(kit).find(([t]) => t === value)?.[1] ?? []).filter((x) => !set.photos.some((y) => y.id === x)), 9);
+  lists.related = like;
+  $("p-more-like").innerHTML = like.length ? `<h3>${{ film: "同一种胶卷", cam: "同一台相机", place: "同一个地方" }[kit]}</h3>${grid(like, "related")}` : "";
+  noteKey = key(set); $("n-msg").textContent = ""; drawNotes(); faces($("p-about"));
+}
+function shut(now) {
+  const id = P.ids[P.i], { p } = index.get(id) ?? {}, atTop = scroller.scrollTop < 40;
+  const page = !$("room").hidden ? $("room") : $(tab), slot = [...page.querySelectorAll("[data-id]")].find((b) => b.dataset.id === id && b.querySelector("img"));
+  slot?.closest(".slides")?.scrollTo({ left: slot.offsetLeft - slot.parentElement.offsetLeft, behavior: "instant" });
+  const r = slot?.querySelector("img").getBoundingClientRect(), start = screens.children[P.i]?.getBoundingClientRect();
+  const finish = () => { hero.style.transform = ""; ph.style.removeProperty("--dim"); screens.innerHTML = ""; if ($("room").hidden) draw(); };
+  if (now === true || calm.matches || !p || !atTop || !inView(r)) { uncover(ph); return finish(); }
+  const k = start.width / innerWidth, f = fitted(p);
+  const a = { left: start.left + f.left * k, top: start.top + f.top * k, width: f.width * k, height: f.height * k };
+  uncover(ph); finish();
+  fly(large(p), a, r, 0, 0, () => {});
+}
+screens.addEventListener("scroll", () => tell(false), { passive: true });
+const turn = (d) => screens.scrollTo({ left: (P.i + d) * screens.clientWidth, behavior: calm.matches ? "auto" : "smooth" });
+$("p-prev").onclick = () => turn(-1); $("p-next").onclick = () => turn(1); $("p-close").onclick = () => shut();
+$("p-down").onclick = () => scroller.scrollTo({ top: innerHeight * 0.72, behavior: calm.matches ? "auto" : "smooth" });
+$("p-like").onclick = () => $("p-like").setAttribute("aria-pressed", Store.save(P.ids[P.i]));
+{ // Pull down to put the photo back.
+  let y0 = null, x0, dy = 0;
+  hero.addEventListener("touchstart", (e) => { y0 = e.touches.length === 1 && scroller.scrollTop <= 0 ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; dy = 0; }, { passive: true });
+  hero.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    const y = e.touches[0].clientY - y0, x = e.touches[0].clientX - x0;
+    if (!dy && (y < 8 || Math.abs(x) > y)) { if (Math.abs(x) > 8 || y < -8) y0 = null; return; }
+    e.preventDefault(); dy = Math.max(1, y);
+    hero.style.transform = `translate(${x * 0.6}px, ${dy}px) scale(${Math.max(0.6, 1 - dy / 1100)})`;
+    ph.style.setProperty("--dim", Math.max(0, 1 - dy / 420)); ph.classList.add("pulled");
+  }, { passive: false });
+  const end = () => {
+    if (!dy) return;
+    ph.classList.remove("pulled");
+    if (dy > 110) shut(); else { hero.animate([{ transform: hero.style.transform }, { transform: "none" }], { duration: 220, easing: ease }); hero.style.transform = ""; ph.style.removeProperty("--dim"); }
+    dy = 0; y0 = null;
+  };
+  hero.addEventListener("touchend", end); hero.addEventListener("touchcancel", end);
+}
+
+// ---------- comments and news ----------
 function drawNotes() {
   const all = Store.notes(noteKey);
   $("n-list").innerHTML = all.length ? all.map((n) => `<div class="note">${faceHTML(n.by)}<p><strong>${esc(name(n.by))}</strong>${esc(n.text)}</p>${Store.editable(n) ? `<button type="button" data-act="drop-note" data-id="${esc(n.id)}">删除</button>` : ""}</div>`).join("") : `<p class="quiet">还没有留言，来说第一句。</p>`;
   faces($("n-list"));
 }
-$("notes").querySelector("form").addEventListener("submit", async (e) => {
+$("n-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = $("n-text").value.trim();
   if (!text) return;
   if (!Store.canHang()) { $("n-msg").textContent = readOnly(); return; }
-  try { await named(); await Store.addNote(noteKey, text); $("n-text").value = ""; drawNotes(); } catch (err) { $("n-msg").textContent = why(err); }
+  try { await named(); await Store.addNote(noteKey, text); $("n-text").value = ""; $("n-msg").textContent = ""; drawNotes(); } catch (err) { $("n-msg").textContent = why(err); }
 });
-for (const id of ["info", "notes"]) $(id).addEventListener("close", () => v.classList.remove("paused"));
+const news = () => { const mine = new Map(Store.sets().filter(Store.mine).map((s) => [key(s), s])); return Store.allNotes().filter((n) => n.by !== S.me && mine.has(n.on)).map((n) => ({ ...n, set: mine.get(n.on) })); };
+$("open-news").onclick = () => {
+  const all = news();
+  $("w-list").innerHTML = all.length ? all.map((n) => `<button type="button" class="news" data-act="news" data-id="${esc(n.set.photos[0].id)}">${faceHTML(n.by)}<p><strong>${esc(name(n.by))}</strong> 留言：${esc(n.text)}</p><img src="${small(n.set.photos[0])}" alt=""></button>`).join("") : `<div class="empty"><p>有人给你的照片留言时，会出现在这里。</p></div>`;
+  faces($("w-list")); local.set("newsAt", Date.now()); $("open-news").classList.remove("dot"); $("news").showModal();
+};
+
+// ---------- dailies ----------
+const T = { sets: [], n: 0, i: 0, auto: true }, st = $("story"), frame = st.querySelector(".frame"), ghost = st.querySelector(".ghost"), sImg = $("s-img");
+const sNow = () => T.sets[T.n].photos[T.i];
+const bubble = () => [...document.querySelectorAll("#home .dailies [data-key]")].find((b) => b.dataset.key === key(T.sets[T.n]))?.querySelector("img")?.getBoundingClientRect();
+function playStory(sets, n, i = 0) {
+  T.sets = sets; T.n = n; T.i = i; T.auto = true;
+  cover(st); segments(); tellStory();
+  const r = bubble();
+  if (inView(r) && !calm.matches) frame.animate([{ clipPath: `circle(${r.width / 2}px at ${r.left + r.width / 2}px ${r.top + r.height / 2}px)` }, { clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${r.left + r.width / 2}px ${r.top + r.height / 2}px)` }], { duration: 380, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+}
+function segments() {
+  const s = T.sets[T.n];
+  $("s-bars").innerHTML = s.photos.map(() => "<i></i>").join("");
+  if (!seen.has(key(s))) { seen.add(key(s)); local.set("seen", [...seen]); }
+}
+function tellStory() {
+  const set = T.sets[T.n], p = sNow(), auto = T.auto && !calm.matches;
+  st.classList.toggle("auto", auto); st.classList.add("loading");
+  sImg.onload = sImg.onerror = () => st.classList.remove("loading");
+  sImg.src = large(p); sImg.alt = caption(p, set); frame.querySelector(".glow").src = small(p);
+  if (sImg.complete) st.classList.remove("loading");
+  face($("s-face"), set.by);
+  $("s-name").textContent = name(set.by); $("s-sub").textContent = [set.place, day(set.date)].filter(Boolean).join("，");
+  $("s-title").textContent = caption(p, set); $("s-gear").textContent = [stock(set), p.cam].filter(Boolean).join("，");
+  $("s-play").hidden = calm.matches; $("s-play").innerHTML = icon(auto ? "pause" : "play"); $("s-play").setAttribute("aria-label", auto ? "暂停" : "播放");
+  $("s-like").setAttribute("aria-pressed", S.saved.has(p.id));
+  [...$("s-bars").children].forEach((b, k) => { b.className = k < T.i ? "done" : ""; if (k === T.i) { void b.offsetWidth; b.className = "now"; } });
+  const next = set.photos[T.i + 1] ?? T.sets[T.n + 1]?.photos[0];
+  if (next) new Image().src = large(next);
+}
+function step(d) {
+  const i = T.i + d;
+  if (i >= 0 && i < T.sets[T.n].photos.length) { T.i = i; return tellStory(); }
+  if (!T.sets[T.n + d]) return d > 0 ? endStory() : tellStory();
+  slide(d);
+}
+function peek(d) {
+  const p = T.sets[T.n + d]?.photos[0];
+  ghost.style.visibility = p ? "visible" : "hidden";
+  if (p && ghost.dataset.id !== p.id) { ghost.dataset.id = p.id; ghost.children[0].src = small(p); ghost.children[1].src = large(p); }
+  return !!p;
+}
+// Slide to the next person's set, from wherever the finger let go.
+function slide(d, from = 0) {
+  if (!peek(d)) return snap(from);
+  const W = innerWidth, o = { duration: calm.matches ? 0 : 260, easing: ease };
+  st.classList.add("paused");
+  ghost.animate([{ transform: `translateX(${d * W + from}px)` }, { transform: "none" }], o);
+  frame.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${-d * W}px)` }], o).onfinish = () => {
+    T.n += d; T.i = 0; frame.style.transform = ""; st.classList.remove("paused"); segments(); tellStory();
+    requestAnimationFrame(() => { ghost.style.visibility = "hidden"; ghost.style.transform = ""; });
+  };
+}
+function snap(from) { ghost.style.visibility = "hidden"; if (from) frame.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], { duration: 200, easing: ease }); frame.style.transform = ""; }
+function endStory(now) {
+  const was = frame.style.transform || "none", r = $("room").hidden && tab === "home" ? bubble() : null;
+  const done = () => { frame.style.transform = ""; st.classList.remove("held", "paused"); ghost.style.visibility = "hidden"; uncover(st); if (now !== true) draw(); };
+  st.classList.add("paused");
+  if (now === true || calm.matches) return done();
+  const to = inView(r) ? `translate(${r.left + r.width / 2 - innerWidth / 2}px, ${r.top + r.height / 2 - innerHeight / 2}px) scale(0.06)` : `translateY(${innerHeight}px)`;
+  frame.animate([{ transform: was, opacity: 1 }, { transform: to, opacity: 0.2 }], { duration: 240, easing: "cubic-bezier(0.4, 0, 0.6, 1)" }).onfinish = done;
+}
+{ // Tap to turn, hold to pause, drag sideways for the next set, drag down to leave.
+  let from = null, hold;
+  st.addEventListener("pointerdown", (e) => {
+    if (e.button || e.target.closest("button")) return;
+    from = { x: e.clientX, y: e.clientY, axis: "" }; st.setPointerCapture(e.pointerId); st.classList.add("paused");
+    hold = setTimeout(() => { if (from && !from.axis) { from.held = true; st.classList.add("held"); } }, 220);
+  });
+  st.addEventListener("pointermove", (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (!from.axis) { if (Math.hypot(dx, dy) < 10) return; clearTimeout(hold); from.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; }
+    if (from.axis === "x") {
+      const d = dx < 0 ? 1 : -1, there = peek(d), x = there ? dx : dx * 0.25;
+      frame.style.transform = `translateX(${x}px)`; ghost.style.transform = `translateX(${d * innerWidth + x}px)`;
+    } else if (dy > 0) frame.style.transform = `translateY(${dy}px) scale(${Math.max(0.7, 1 - dy / 1400)})`;
+  });
+  const up = (e) => {
+    clearTimeout(hold);
+    if (!from) return;
+    const f = from, dx = e.clientX - f.x, dy = e.clientY - f.y;
+    from = null; st.classList.remove("held", "paused");
+    if (e.type === "pointercancel") return snap(f.axis === "x" ? dx : 0);
+    if (f.axis === "x") { const d = dx < 0 ? 1 : -1; return Math.abs(dx) > 60 && T.sets[T.n + d] ? slide(d, dx) : snap(dx * (T.sets[T.n + d] ? 1 : 0.25)); }
+    if (f.axis === "y") { if (dy > 100) return endStory(); if (dy < -60) { frame.style.transform = ""; return more(); } frame.animate([{ transform: frame.style.transform || "none" }, { transform: "none" }], { duration: 200, easing: ease }); frame.style.transform = ""; return; }
+    if (!f.held) step(e.clientX < innerWidth * 0.33 ? -1 : 1);
+  };
+  st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+  st.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+// Details live on the photo page, opened on top and scrolled to its text.
+function more() { const s = T.sets[T.n]; st.classList.add("paused"); view(s.photos.map((p) => p.id), T.i); requestAnimationFrame(() => scroller.scrollTo({ top: innerHeight * 0.72 })); }
+$("s-bars").addEventListener("animationend", () => step(1));
+$("s-prev").onclick = () => step(-1); $("s-next").onclick = () => step(1); $("s-close").onclick = () => endStory(); $("s-more").onclick = more;
+$("s-play").onclick = () => { T.auto = !T.auto; tellStory(); };
+$("s-like").onclick = () => $("s-like").setAttribute("aria-pressed", Store.save(sNow().id));
+$("s-person").onclick = () => { const id = T.sets[T.n].by; endStory(true); visit("person", () => { whose = id; pages.person = "work"; }); };
 
 // ---------- exhibition room ----------
 const room = $("room"), walk = room.querySelector(".walk");
@@ -285,7 +422,7 @@ function hang() {
   walk.dataset.wall = s.wall;
   walk.innerHTML = `<div class="sign"><h2>${esc(s.name)}</h2><p>${esc(name(s.by))}<br>${s.ids.length} 件作品，向左滑动参观</p></div>` + s.ids.map((id, i) => {
     const { p, set } = index.get(id), z = hangSize(p);
-    return `<div class="piece"><button type="button" data-act="piece" data-i="${i}" aria-label="全屏看：${esc(caption(p, set))}"><img src="${large(p)}" width="${z.w}" height="${z.h}" alt="${esc(caption(p, set))}" ${i > 2 ? 'loading="lazy"' : ""}></button>
+    return `<div class="piece"><button type="button" data-act="piece" data-i="${i}" data-id="${esc(id)}" aria-label="全屏看：${esc(caption(p, set))}"><img src="${large(p)}" width="${z.w}" height="${z.h}" alt="${esc(caption(p, set))}" ${i > 2 ? 'loading="lazy"' : ""}></button>
       <p><strong>${esc(caption(p, set))}</strong>${esc([set.place, (set.date ?? "").slice(0, 4)].filter(Boolean).join("，"))}<br>${esc(stock(set) || p.cam || "")}</p></div>`;
   }).join("") + `<div class="end"><button type="button" class="plain" data-act="leave">离开展厅</button></div>`;
 }
@@ -302,8 +439,6 @@ const why = (e) => (e?.code === "quota_exceeded" ? "空间满了，删掉一些�
 const named = async (n) => { if (!S.people.get(S.me)?.name) await Store.saveMe({ name: n || (S.owner ? SEED.person.name : "没有名字"), bio: S.owner ? SEED.person.bio : "" }); };
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
 
-const FILMS = ["Kodak Gold 200", "Kodak ColorPlus 200", "Kodak UltraMax 400", "Kodak Portra 160", "Kodak Portra 400", "Kodak Portra 800", "Kodak Ektar 100", "Kodak Ektachrome E100", "Kodak Tri-X 400", "Kodak T-Max 400", "Fujifilm 200", "Fujifilm 400", "Fujifilm Velvia 50", "Fujifilm Provia 100F", "Ilford HP5 Plus 400", "Ilford FP4 Plus 125", "Ilford Delta 3200", "CineStill 400D", "CineStill 800T", "乐凯 SHD 100"];
-$("films").innerHTML = FILMS.map((f) => `<option value="${f}">`).join("");
 const FIELDS = { title: "p-title", place: "p-place", date: "p-date", film: "p-film", format: "p-format", push: "p-push", lab: "p-lab" };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 let picked = [], editing = null, busy = false;
@@ -311,15 +446,18 @@ const radio = (n) => document.querySelector(`[name="${n}"]:checked`).value;
 const setRadio = (n, x) => { document.querySelector(`[name="${n}"][value="${x}"]`).checked = true; };
 const sync = () => { $("film-only").hidden = radio("medium") !== "film"; };
 
-function openPost({ set = null, film = false, kind = "daily" } = {}) {
+$("films").innerHTML = FILMS.map((f) => `<option value="${esc(f.name)}">`).join("");
+function openPost({ set = null, film = null, kind = "daily" } = {}) {
+  if (film === "") film = null;
   if (!Store.canPost()) return toast(readOnly());
   editing = set; picked = [];
   const from = set ?? { date: today(), ...local.get("draft", {}), kind };
   for (const k in FIELDS) $(FIELDS[k]).value = from[k] ?? (k === "format" ? "135" : "");
   $("p-cam").value = set?.photos[0]?.cam ?? from.cam ?? ""; $("p-lens").value = set?.photos[0]?.lens ?? from.lens ?? "";
   setRadio("medium", film ? "film" : from.medium ?? "digital"); setRadio("kind", film ? "work" : from.kind === "daily" ? "daily" : "work"); sync();
+  if (film && film !== "1") $("p-film").value = film;
   $("p-private").checked = !!set?.hidden;
-  $("p-more").open = film || !!set;
+  $("p-more").open = !!(film || set);
   $("post-h").textContent = set ? "修改" : "发布"; $("p-send").textContent = set ? "保存" : "发布";
   const pick = document.querySelector(".pick"); pick.style.display = set ? "none" : ""; pick.classList.remove("has");
   $("p-files").value = ""; $("p-previews").innerHTML = ""; $("p-msg").textContent = "";
@@ -393,7 +531,7 @@ $("post").querySelector("form").addEventListener("submit", async (e) => {
     for (const p of picked) URL.revokeObjectURL(p.url);
     $("post").close();
     toast(editing ? "改好了" : $("p-private").checked ? "存好了，只有你看得到" : "发出去了");
-    if ($("p-private").checked) { mineTab = kind; go("mine"); } else go("home");
+    if ($("p-private").checked) { pages.mine = kind; go("mine"); } else go("home");
   } catch (err) { msg.textContent = why(err); }
   busy = false; $("p-send").disabled = false;
 });
@@ -457,44 +595,51 @@ function likeCard(card) {
   b.setAttribute("aria-pressed", "true");
   pop.classList.remove("on"); void pop.getBoundingClientRect(); pop.classList.add("on");
 }
+const pic = (b) => b.querySelector("img");
 const ACTS = {
-  daily: (b) => look(lists.daily, +b.dataset.n, 0, true),
+  daily: (b) => playStory(lists.daily, +b.dataset.n),
   feed: (b, e) => {
-    const n = +b.dataset.n, i = +b.dataset.i;
-    if (!e.detail) return look([lists.feed[n]], 0, i); // keyboard
+    const list = lists.feed[b.dataset.n].photos.map((p) => p.id), i = +b.dataset.i;
+    if (!e.detail) return view(list, i, pic(b)); // keyboard
     if (tapped) { clearTimeout(tapped); tapped = null; return likeCard(b.closest(".card")); }
-    tapped = setTimeout(() => { tapped = null; look([lists.feed[n]], 0, i); }, 230);
+    tapped = setTimeout(() => { tapped = null; view(list, i, pic(b)); }, 220);
   },
-  find: (b) => look(lists.find, 0, +b.dataset.i),
-  mine: (b) => look(lists.mine, 0, +b.dataset.i),
-  piece: (b) => look([{ ids: inRoom.ids }], 0, +b.dataset.i),
+  find: (b) => view(lists.find, +b.dataset.i, pic(b)),
+  mine: (b) => view(lists.mine, +b.dataset.i, pic(b)),
+  person: (b) => { if (b.closest(".grid")) return view(lists.person, +b.dataset.i, pic(b)); const { id } = b.dataset; closeAll(); visit("person", () => { whose = id; pages.person = "work"; }); },
+  related: (b) => { const l = lists.related; view(l, +b.dataset.i); },
+  piece: (b) => view(inRoom.ids, +b.dataset.i, pic(b)),
+  news: (b) => { $("news").close(); view([b.dataset.id], 0); },
   like: (b) => b.setAttribute("aria-pressed", Store.save(b.dataset.id)),
-  info: (b) => info(b.dataset.id),
-  notes: (b) => openNotes(b.dataset.key),
+  follow: (b) => { const on = Store.follow(b.dataset.id); b.setAttribute("aria-pressed", on); b.textContent = on ? "已关注" : "关注"; },
+  feedOf: (b) => { feedOf = b.dataset.v; draw(); },
   "drop-note": async (b) => { try { await Store.dropNote({ id: b.dataset.id }); drawNotes(); } catch (err) { $("n-msg").textContent = why(err); } },
-  gear: (b) => { looking = { k: b.dataset.k, v: b.dataset.v }; $("info").close(); if (!v.hidden) closeViewer(); if (inRoom) leave(); go("find"); },
-  unlook: () => { looking = null; $("find").innerHTML = ""; go("find"); },
-  mineTab: (b) => { mineTab = b.dataset.v; draw(); },
+  gear: (b) => { const { k, v } = b.dataset; closeAll(); visit("find", () => { looking = { k, v }; }); },
+  stocks: () => visit("find", () => { looking = { k: "stocks" }; }),
+  unlook: goBack,
+  pageTab: (b) => { pages[b.dataset.w] = b.dataset.v; draw(); },
   enter: (b) => enter(b.dataset.id),
   leave,
-  post: (b) => openPost({ film: !!b.dataset.film, kind: b.dataset.kind }),
+  post: (b) => openPost({ film: b.dataset.film ?? "", kind: b.dataset.kind }),
   curate: (b) => openCurate(b.dataset.id),
   me: openMe,
   hang: (b) => { const id = b.dataset.id, n = hanging.ids.indexOf(id); n >= 0 ? hanging.ids.splice(n, 1) : hanging.ids.push(id); numbers(); },
-  "edit-set": () => { const { set } = index.get(about); $("info").close(); if (!v.hidden) closeViewer(); openPost({ set }); },
-  "drop-set": (b) => twice(b, "再点一次删除", async () => { const { set } = index.get(about); $("info").close(); if (!v.hidden) closeViewer(); await Store.deleteSet(set); toast("删除了"); }),
+  "edit-set": () => { const { set } = index.get(P.ids[P.i]); closeAll(); openPost({ set }); },
+  "drop-set": (b) => twice(b, "再点一次删除", async () => { const { set } = index.get(P.ids[P.i]); closeAll(); await Store.deleteSet(set); toast("删除了"); }),
 };
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-act]");
-  if (t) { if (t.dataset.tab === "find" && looking) { looking = null; $("find").innerHTML = ""; } history.replaceState(null, "", `#${t.dataset.tab}`); go(t.dataset.tab); }
+  if (t) { trail = []; looking = null; $("find").innerHTML = ""; history.replaceState(null, "", `#${t.dataset.tab}`); go(t.dataset.tab); }
   else if (b) ACTS[b.dataset.act](b, e);
 });
 $("open-post").onclick = () => openPost();
 document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]")) return;
-  if (!v.hidden) {
-    if (e.key === "ArrowRight") step(1); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "Escape") closeViewer();
-    else if (e.key === " " && V.plays && !e.target.closest("button")) { e.preventDefault(); $("v-play").click(); }
+  if (document.querySelector("dialog[open]") || e.target.matches("input, textarea, select")) return;
+  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!ph.hidden) { if (d) { e.preventDefault(); turn(d); } else if (e.key === "Escape") shut(); }
+  else if (!st.hidden) {
+    if (d) step(d); else if (e.key === "Escape") endStory();
+    else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); $("s-play").click(); }
   } else if (inRoom) {
     if (e.key === "Escape") leave();
     else if (e.key.startsWith("Arrow")) { e.preventDefault(); walk.scrollBy({ left: innerWidth * (/Left|Up/.test(e.key) ? -0.7 : 0.7), behavior: calm.matches ? "auto" : "smooth" }); }
@@ -504,8 +649,8 @@ document.addEventListener("keydown", (e) => {
 function route() {
   const h = location.hash.slice(1), m = /^show-([a-z0-9-]+)$/.exec(h);
   if (m) { if (inRoom?.id !== m[1]) { if (inRoom) leave(); go("shows"); route.want = enter(m[1]) ? null : m[1]; } }
-  else { if (inRoom) leave(); go(h || "home"); }
+  else { if (inRoom) leave(); go(h && h !== "person" ? h : "home"); }
 }
 addEventListener("hashchange", route);
 draw(); route();
-Store.start(() => { if ($("notes").open) drawNotes(); if (v.hidden) draw(); if (route.want && enter(route.want)) route.want = null; });
+Store.start(() => { if (ph.hidden && st.hidden) draw(); else if (!ph.hidden) drawNotes(); if (route.want && enter(route.want)) route.want = null; });

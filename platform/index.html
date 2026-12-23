@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>看片台</title>
-<meta name="claude:search" content="一个给所有人用的摄影社区手机应用。首页上方一排日常，点进去全屏自动播放；下面是照片流，可以左右滑、点红心收藏、留言，每组照片都标着胶卷、相机和镜头。发现页按胶卷、相机、镜头、地点找照片，展览页把照片挂成展厅，我的主页是九宫格。界面干净，黑白加一点蓝。类似 ins 和 Newgrain 的结合。">
+<meta name="claude:search" content="一个给所有人用的摄影社区手机应用。首页上方一排日常，点进去全屏自动播放；下面是大图照片流，电脑上是照片墙。点开照片先是全屏，往上滑是拍摄信息、留言和同款器材的照片。发现页有胶卷目录，可按胶卷、相机、镜头、地点找；还能关注别人、把照片挂成展厅。界面干净，黑白加一点蓝。类似 ins 和 Newgrain 的结合。">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -19,6 +19,8 @@
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5H4.5zM10 21h4"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></symbol>
 </svg>
@@ -27,12 +29,14 @@
   <header class="top">
     <h1>看片台</h1>
     <claude-share></claude-share>
+    <button type="button" class="ic" id="open-news" aria-label="消息"><svg><use href="#i-bell"/></svg></button>
   </header>
   <main>
     <section id="home" class="page"></section>
     <section id="find" class="page" hidden></section>
     <section id="shows" class="page" hidden></section>
     <section id="mine" class="page" hidden></section>
+    <section id="person" class="page" hidden></section>
   </main>
   <nav class="tabs" aria-label="主导航">
     <button type="button" data-tab="home"><svg><use href="#i-home"/></svg><span>首页</span></button>
@@ -43,24 +47,35 @@
   </nav>
 </div>
 
-<!-- Full screen: dailies play by themselves, everything else is turned by hand -->
-<div id="viewer" role="dialog" aria-modal="true" aria-label="全屏看照片" tabindex="-1" hidden>
-  <img class="glow" alt="">
-  <div class="stage"><img id="v-img" alt=""></div>
-  <div class="v-top">
-    <div id="v-bars"></div>
-    <div class="v-who"><b class="face" id="v-face"></b><p><strong id="v-name"></strong><span id="v-sub"></span></p>
-      <button type="button" id="v-play"></button>
-      <button type="button" id="v-close" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+<!-- Dailies: play by themselves, whole screen -->
+<div id="story" class="over" role="dialog" aria-modal="true" aria-label="日常" tabindex="-1" hidden>
+  <div class="ghost"><img class="glow" alt=""><img class="fit" alt=""></div>
+  <div class="frame">
+    <img class="glow" alt=""><img class="fit" id="s-img" alt="">
+    <div class="s-top"><div id="s-bars"></div>
+      <div class="s-who"><button type="button" id="s-person"><b class="face" id="s-face"></b><span><strong id="s-name"></strong><small id="s-sub"></small></span></button>
+        <button type="button" class="ic" id="s-play"></button><button type="button" class="ic" id="s-close" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div></div>
+    <div class="s-foot"><p><strong id="s-title"></strong><small id="s-gear"></small></p>
+      <button type="button" class="ic like" id="s-like" aria-label="收藏"><svg><use href="#i-heart"/></svg></button>
+      <button type="button" class="ic" id="s-more" aria-label="拍摄信息和留言"><svg><use href="#i-info"/></svg></button></div>
   </div>
-  <button type="button" class="v-side" id="v-prev" aria-label="上一张"><svg><use href="#i-back"/></svg></button>
-  <button type="button" class="v-side" id="v-next" aria-label="下一张"><svg><use href="#i-next"/></svg></button>
-  <div class="v-foot">
-    <p><strong id="v-title"></strong><span id="v-gear"></span></p>
-    <button type="button" class="like" id="v-like"><svg><use href="#i-heart"/></svg></button>
-    <button type="button" id="v-note" aria-label="留言"><svg><use href="#i-note"/></svg></button>
-    <button type="button" id="v-info" aria-label="拍摄信息"><svg><use href="#i-info"/></svg></button>
+  <button type="button" class="side prev" id="s-prev" aria-label="上一张"><svg><use href="#i-back"/></svg></button>
+  <button type="button" class="side next" id="s-next" aria-label="下一张"><svg><use href="#i-next"/></svg></button>
+</div>
+
+<!-- One photo: whole screen first, everything about it below -->
+<div id="photo" class="over" role="dialog" aria-modal="true" aria-label="照片" tabindex="-1" hidden>
+  <div class="p-scroll">
+    <div class="p-hero"><div class="screens"></div>
+      <div class="p-cap"><p><strong id="p-t"></strong><small id="p-s"></small></p><button type="button" class="ic like" id="p-like" aria-label="收藏"><svg><use href="#i-heart"/></svg></button><button type="button" class="ic" id="p-down" aria-label="看拍摄信息和留言"><svg><use href="#i-down"/></svg></button></div>
+      <button type="button" class="side prev" id="p-prev" aria-label="上一张"><svg><use href="#i-back"/></svg></button>
+      <button type="button" class="side next" id="p-next" aria-label="下一张"><svg><use href="#i-next"/></svg></button></div>
+    <div class="p-body"><div id="p-about"></div>
+      <section class="talk"><h3>留言</h3><div id="n-list"></div>
+        <form id="n-form"><input id="n-text" maxlength="300" placeholder="说点什么" aria-label="留言内容" autocomplete="off"><button type="submit" class="main">发送</button></form><p class="msg" id="n-msg" role="status"></p></section>
+      <div id="p-more-like"></div></div>
   </div>
+  <div class="p-bar"><button type="button" class="ic" id="p-close" aria-label="返回"><svg><use href="#i-back"/></svg></button><span id="p-n"></span></div>
 </div>
 
 <div id="room" role="dialog" aria-modal="true" aria-label="展厅" tabindex="-1" hidden>
@@ -68,13 +83,9 @@
   <button type="button" id="r-close" aria-label="离开展厅"><svg><use href="#i-close"/></svg></button>
 </div>
 
-<dialog id="info" aria-label="拍摄信息"><div></div></dialog>
-
-<dialog id="notes" aria-labelledby="n-h">
-  <h2 id="n-h">留言</h2>
-  <div id="n-list"></div>
-  <form method="dialog"><input id="n-text" maxlength="300" placeholder="说点什么" aria-label="留言内容"><button type="submit" class="main">发送</button></form>
-  <p class="msg" id="n-msg" role="status"></p>
+<dialog id="news" aria-labelledby="w-h">
+  <div class="d-head"><button type="button" data-close>关闭</button><h2 id="w-h">消息</h2><span></span></div>
+  <div id="w-list"></div>
 </dialog>
 
 <dialog id="post" aria-labelledby="post-h">
@@ -133,6 +144,7 @@
 </dialog>
 
 <p id="toast" role="status" hidden></p>
+<script src="films.js"></script>
 <script src="seed.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>
