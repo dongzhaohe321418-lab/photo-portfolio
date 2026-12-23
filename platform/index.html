@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>看片台</title>
+<meta name="claude:search" content="一个发照片、收藏照片、办摄影展的手机应用。日常里一天一组，点开全屏翻看；喜欢的用红笔圈下来；再从自己的照片里挑几张挂成展厅。也能按胶卷、相机和镜头找照片。白底，照片按原比例显示，像胶片条一样翻页。类似 ins 快拍加胶片社区。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=Noto+Serif+SC:wght@600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1>看片台</h1>
+    <claude-people></claude-people>
+    <claude-share></claude-share>
+  </header>
+
+  <main>
+    <section id="daily" class="page"></section>
+    <section id="shows" class="page" hidden></section>
+    <section id="gear" class="page" hidden></section>
+    <section id="mine" class="page" hidden></section>
+  </main>
+
+  <nav class="tabs" aria-label="主导航">
+    <button type="button" data-tab="daily"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M4 15h16"/></svg>日常</button>
+    <button type="button" data-tab="shows"><svg viewBox="0 0 24 24"><path d="M12 3 7 8h10zM5 8h14v12H5z"/></svg>展览</button>
+    <button type="button" id="open-post" class="post"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>发布</button>
+    <button type="button" data-tab="gear"><svg viewBox="0 0 24 24"><path d="M3 8h5l2-3h4l2 3h5v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>器材</button>
+    <button type="button" data-tab="mine"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>我的</button>
+  </nav>
+</div>
+
+<!-- One photo, whole screen -->
+<div id="viewer" role="dialog" aria-modal="true" aria-label="全屏看片" tabindex="-1" hidden>
+  <div class="stage"><figure><img alt=""><span class="mark"></span></figure></div>
+  <div class="v-top">
+    <p><strong id="v-title"></strong><span id="v-by"></span></p>
+    <button type="button" id="v-auto"></button>
+    <button type="button" id="v-close" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </div>
+  <button type="button" class="v-side" id="v-prev" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <button type="button" class="v-side" id="v-next" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+  <div class="v-foot">
+    <div class="v-line">
+      <button type="button" id="v-info" aria-expanded="false" aria-controls="v-sheet"><strong></strong><span></span></button>
+      <button type="button" id="v-circle" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M14 4C7 3 3 7 3 12s4 8 10 8 8-4 8-9-4-8-10-7"/></svg><span></span></button>
+    </div>
+    <div class="film" id="v-film"></div>
+  </div>
+  <div id="v-sheet" hidden></div>
+  <p id="v-hint" hidden>点左右翻页，按住暂停，下滑退出</p>
+</div>
+
+<!-- A room you walk along -->
+<div id="room" role="dialog" aria-modal="true" aria-label="展厅" tabindex="-1" hidden>
+  <div class="walk"></div>
+  <button type="button" id="r-close" aria-label="离开展厅"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+</div>
+
+<dialog id="post" aria-labelledby="post-h">
+  <form method="dialog">
+    <h2 id="post-h">发一组照片</h2>
+    <label class="pick" for="p-files"><input id="p-files" type="file" accept="image/*" multiple><span>选照片</span></label>
+    <div id="p-previews"></div>
+    <fieldset class="seg"><legend>怎么拍的</legend>
+      <label><input type="radio" name="medium" value="film" id="p-m1">胶片</label>
+      <label><input type="radio" name="medium" value="digital" id="p-m2" checked>数码</label>
+      <label><input type="radio" name="medium" value="phone" id="p-m3">手机</label>
+    </fieldset>
+    <label for="p-title">标题</label><input id="p-title" maxlength="30" placeholder="比如：下班路上">
+    <div class="two"><div><label for="p-place">地点</label><input id="p-place" maxlength="30"></div><div><label for="p-date">日期</label><input id="p-date" type="date"></div></div>
+    <div id="film-only" hidden>
+      <div class="two"><div><label for="p-film">胶卷</label><input id="p-film" list="films" maxlength="40"></div><div><label for="p-format">画幅</label><select id="p-format"><option>135</option><option>120</option><option>半格</option><option>大画幅</option><option>一次成像</option></select></div></div>
+      <div class="two"><div><label for="p-push">迫冲或减冲</label><input id="p-push" maxlength="20" placeholder="比如：+1"></div><div><label for="p-lab">冲扫</label><input id="p-lab" maxlength="30" placeholder="店名，或自己冲"></div></div>
+    </div>
+    <div class="two"><div><label for="p-cam">相机</label><input id="p-cam" maxlength="40"></div><div><label for="p-lens">镜头</label><input id="p-lens" maxlength="60"></div></div>
+    <div id="name-only"><label for="p-name">署名</label><input id="p-name" maxlength="20" placeholder="别人看到的名字"></div>
+    <label class="check" for="p-private"><input type="checkbox" id="p-private">先放进私藏，不公开</label>
+    <p class="note" id="p-msg" role="status"></p>
+    <div class="acts"><button type="button" data-close>取消</button><button type="submit" id="p-send" class="main">发布</button></div>
+    <datalist id="films"></datalist>
+  </form>
+</dialog>
+
+<dialog id="curate" aria-labelledby="c-h">
+  <form method="dialog">
+    <h2 id="c-h">布展</h2>
+    <label for="c-name">展览名字</label><input id="c-name" maxlength="24">
+    <fieldset class="seg walls"><legend>墙的颜色</legend>
+      <label><input type="radio" name="wall" value="white" id="c-w1" checked>白墙</label>
+      <label><input type="radio" name="wall" value="green" id="c-w2">墨绿</label>
+      <label><input type="radio" name="wall" value="dark" id="c-w3">暗室</label>
+    </fieldset>
+    <p class="note" id="c-count"></p>
+    <div id="c-grid" class="flow"></div>
+    <p class="note" id="c-msg" role="status"></p>
+    <div class="acts"><button type="button" id="c-del" class="warn" hidden>拆展</button><button type="button" data-close>取消</button><button type="submit" id="c-send" class="main">挂上墙</button></div>
+  </form>
+</dialog>
+
+<dialog id="me" aria-labelledby="m-h">
+  <form method="dialog">
+    <h2 id="m-h">我的名片</h2>
+    <label for="m-name">署名</label><input id="m-name" maxlength="20">
+    <label for="m-bio">一句话介绍</label><input id="m-bio" maxlength="60">
+    <p class="note" id="m-msg" role="status"></p>
+    <div class="acts"><button type="button" data-close>取消</button><button type="submit" class="main">保存</button></div>
+  </form>
+</dialog>
+
+<p id="toast" role="status" hidden></p>
+<script src="seed.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
