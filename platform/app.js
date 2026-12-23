@@ -298,7 +298,7 @@ const script = (src) => new Promise((ok, no) => { const s = document.createEleme
 async function readExif(file) {
   try {
     if (!window.exifr) await script("vendor/exifr-lite.js");
-    const x = (await window.exifr.parse(file, { pick: ["Model", "LensModel", "FocalLength", "FNumber", "ExposureTime", "ISO", "DateTimeOriginal"], reviveValues: false })) ?? {};
+    const x = (await window.exifr.parse(file, { reviveValues: false, gps: false })) ?? {};
     const t = x.ExposureTime, d = /^(\d{4}):(\d\d):(\d\d)/.exec(x.DateTimeOriginal ?? "");
     return {
       cam: x.Model?.trim(), lens: x.LensModel?.trim(), date: d ? `${d[1]}-${d[2]}-${d[3]}` : null,
