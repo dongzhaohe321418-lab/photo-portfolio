@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 光与影
 
-## Getting Started
+摄影作品网站。首屏一张照片，接着是铺在看片台上的胶片条，再往下是放大的照片。
 
-First, run the development server:
+线上地址：https://dongzhaohe321418-lab.github.io/photo-portfolio/
+
+## 本地预览
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开 http://localhost:3000 。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 加照片、改标题
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. 把 JPG 放进 `content/photos/`。
+2. 在 `content/photos.json` 的 `photos` 里加一行：
 
-## Learn More
+```json
+{ "file": "DSC_0001.jpg", "roll": "japan", "title": "标题", "place": "东京", "print": true }
+```
 
-To learn more about Next.js, take a look at the following resources:
+- `roll`：属于哪一卷，对应同一文件里的 `rolls`。
+- `place`：可以不写。
+- `print`：写上就会用红笔圈出，并在下面放大；不写则只出现在胶片条里。
+- `cover`：首屏那张，只能有一张。
+- 删掉一行，照片就不再出现在网站上。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+相机、光圈、快门、ISO 和年月从照片的 EXIF 里读。网站上发布的是重新生成的 WebP，不带任何 EXIF。
+但 `content/photos/` 里的原图会随公开仓库一起公开，放进去之前请先去掉 GPS。
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+邮箱和 Instagram 填在 `content/site.json`，留空就不显示。
 
-## Deploy on Vercel
+## 上线
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run deploy
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+它会构建网站并推送到 `gh-pages` 分支，由 GitHub Pages 发布。

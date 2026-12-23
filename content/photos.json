@@ -1,0 +1,55 @@
+{
+  "rolls": [
+    { "id": "new-zealand", "name": "新西兰南岛" },
+    { "id": "sydney", "name": "悉尼" },
+    { "id": "japan", "name": "日本" },
+    { "id": "england", "name": "英国" }
+  ],
+  "photos": [
+    { "file": "DSC_2869.jpg", "roll": "new-zealand", "title": "鲁冰花田", "print": true },
+    { "file": "DSC_3013.jpg", "roll": "new-zealand", "title": "湖上白船", "place": "蒂卡波湖" },
+    { "file": "DSC_3050.jpg", "roll": "new-zealand", "title": "冰蓝湖与雪峰", "place": "蒂卡波湖", "print": true },
+    { "file": "DSC_3143.jpg", "roll": "new-zealand", "title": "银河与天文台", "print": true },
+    { "file": "DSC_3165.jpg", "roll": "new-zealand", "title": "碧蓝湖畔", "print": true },
+    { "file": "DSC_3176.jpg", "roll": "new-zealand", "title": "蜿蜒山路", "print": true },
+    { "file": "DSC_3198.jpg", "roll": "new-zealand", "title": "湖光山色", "print": true },
+    { "file": "DSC_3240.jpg", "roll": "new-zealand", "title": "河谷与雪山", "print": true },
+    { "file": "DSC_3264.jpg", "roll": "new-zealand", "title": "直升机与雪山", "place": "库克山", "print": true },
+    { "file": "DSC_3383.jpg", "roll": "new-zealand", "title": "机窗外的冰川", "place": "库克山" },
+    { "file": "DSC_3714.jpg", "roll": "new-zealand", "title": "夜航" },
+    { "file": "DSC_3747.jpg", "roll": "new-zealand", "title": "星空下的小镇", "print": true },
+    { "file": "DSC_3891.jpg", "roll": "new-zealand", "title": "苔藓微光", "place": "米尔福德公路", "print": true },
+    { "file": "DSC_3921.jpg", "roll": "new-zealand", "title": "林边绿水", "place": "米尔福德公路" },
+    { "file": "DSC_4078.jpg", "roll": "new-zealand", "title": "峡湾深谷", "print": true },
+    { "file": "DSC_4092.jpg", "roll": "new-zealand", "title": "山影下的船" },
+    { "file": "valley-road.jpg", "roll": "new-zealand", "title": "峡谷公路", "cover": true },
+
+    { "file": "IMG_1389.jpg", "roll": "sydney", "title": "渡轮上看歌剧院" },
+    { "file": "DSC_1805.jpg", "roll": "sydney", "title": "对岸" },
+    { "file": "DSC_1810.jpg", "roll": "sydney", "title": "树下" },
+    { "file": "DSC_1905.jpg", "roll": "sydney", "title": "环形码头站" },
+    { "file": "DSC_2127.jpg", "roll": "sydney", "title": "桥下帆船" },
+    { "file": "DSC_2520.jpg", "roll": "sydney", "title": "傍晚的海滩" },
+    { "file": "DSC_2637.jpg", "roll": "sydney", "title": "港湾日落", "print": true },
+    { "file": "DSC_2691.jpg", "roll": "sydney", "title": "天际线" },
+
+    { "file": "IMG_4759.jpg", "roll": "japan", "title": "涩谷十字路口", "place": "东京", "print": true },
+    { "file": "IMG_4841.jpg", "roll": "japan", "title": "神社酒樽", "place": "东京", "print": true },
+    { "file": "IMG_4880.jpg", "roll": "japan", "title": "巷口电车", "place": "东京" },
+    { "file": "IMG_4899.jpg", "roll": "japan", "title": "飞机与高楼", "place": "东京", "print": true },
+    { "file": "IMG_4907.jpg", "roll": "japan", "title": "电车与轿车", "place": "东京" },
+    { "file": "IMG_5551.jpg", "roll": "japan", "title": "东京夜色", "place": "东京", "print": true },
+    { "file": "IMG_9232.jpg", "roll": "japan", "title": "湖山远眺", "place": "支笏湖", "print": true },
+    { "file": "IMG_9355.jpg", "roll": "japan", "title": "码头夕阳", "place": "支笏湖", "print": true },
+
+    { "file": "DSC_0863.jpg", "roll": "england", "title": "摩天轮之夜", "print": true },
+    { "file": "DSC_0185.jpg", "roll": "england", "title": "街角", "place": "剑桥" },
+    { "file": "DSC_0187.jpg", "roll": "england", "title": "亮着灯的门", "place": "剑桥" },
+    { "file": "DSC_0216.jpg", "roll": "england", "title": "暮色古城", "place": "剑桥", "print": true },
+    { "file": "DSC_4700.jpg", "roll": "england", "title": "大教堂长廊", "place": "伊利大教堂", "print": true },
+    { "file": "DSC_4634.jpg", "roll": "england", "title": "教堂穹顶", "place": "伊利大教堂", "print": true },
+    { "file": "DSC_4665.jpg", "roll": "england", "title": "彩窗与拱廊", "place": "伊利大教堂", "print": true },
+    { "file": "DSC_4671.jpg", "roll": "england", "title": "石像", "place": "伊利大教堂" },
+    { "file": "DSC_4682.jpg", "roll": "england", "title": "拱门", "place": "伊利大教堂" }
+  ]
+}

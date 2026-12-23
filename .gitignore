@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated from content/ by scripts/photos.mjs
+/public/p/
+/public/og.jpg
+/src/generated/
