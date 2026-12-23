@@ -3,26 +3,27 @@
 //   people/<uid>              { name, bio }
 //   people/<uid>/sets/<id>    a public set of photos
 //   people/<uid>/shows/<id>   an exhibition
-//   data/users/<uid>/...      circled photos and private sets, readable only by that person
+//   people/<uid>/notes/<id>   a comment { on: "<uid>/<set>", text, at }
+//   data/users/<uid>/...      saved photos and private sets, readable only by that person
 const Store = (() => {
   const S = {
     status: "loading", // loading | ready | offline
     me: null, owner: false, canWrite: null,
     people: new Map([[SEED.person.id, SEED.person]]),
-    circled: new Set(),
+    saved: new Set(),
   };
   const seedSets = SEED.sets.map((s) => ({ ...s, by: SEED.person.id }));
   const seedShows = SEED.shows.map((s) => ({ ...s, by: SEED.person.id }));
-  const sets = new Map(), shows = new Map(), priv = new Map(), watching = new Set();
+  const sets = new Map(), shows = new Map(), notes = new Map(), priv = new Map(), watching = new Set();
   let db, assets, user, onChange = () => {};
-  let circledLoaded = false, circledTail = Promise.resolve();
-  const early = new Map(); // circles made before the saved list arrived
+  let savedLoaded = false, savedTail = Promise.resolve();
+  const early = new Map(); // saves made before the saved list arrived
 
   const local = {
     get(k, d) { try { return JSON.parse(localStorage.getItem("kpt." + k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem("kpt." + k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
-  S.circled = new Set(local.get("circled", []));
+  S.saved = new Set(local.get("saved", []));
 
   let queued = false;
   const changed = () => {
@@ -34,7 +35,7 @@ const Store = (() => {
   const fail = (e) => { if (e?.code === "revoked" || e?.code === "not_granted") { S.status = "offline"; changed(); } };
 
   function watchPerson(id) {
-    if (watching.has(id) || watching.size >= 28) return; // 64 listeners per page at most
+    if (watching.has(id) || watching.size >= 20) return; // 64 listeners per page at most
     watching.add(id);
     const follow = (name, into) => db.collection(`people/${id}/${name}`).onSnapshot((snap) => {
       for (const [k, v] of into) if (v.by === id) into.delete(k);
@@ -43,6 +44,7 @@ const Store = (() => {
     }, fail);
     follow("sets", sets);
     follow("shows", shows);
+    follow("notes", notes);
   }
 
   async function start(cb) {
@@ -65,13 +67,13 @@ const Store = (() => {
       db.collection(`data/users/${S.me}`).onSnapshot((snap) => {
         priv.clear();
         for (const d of snap.docs) {
-          if (d.id === "circled") S.circled = new Set(list(d.data().ids));
+          if (d.id === "saved") S.saved = new Set(list(d.data().ids));
           else if (d.id.startsWith("set-")) priv.set(d.id, { ...d.data(), id: d.id.slice(4), by: S.me, hidden: true });
         }
-        for (const [id, on] of early) on ? S.circled.add(id) : S.circled.delete(id);
-        if (!snap.metadata.fromCache && !circledLoaded) {
-          circledLoaded = true;
-          if (early.size) saveCircled();
+        for (const [id, on] of early) on ? S.saved.add(id) : S.saved.delete(id);
+        if (!snap.metadata.fromCache && !savedLoaded) {
+          savedLoaded = true;
+          if (early.size) saveSaved();
           early.clear();
         }
         changed();
@@ -79,31 +81,35 @@ const Store = (() => {
     }
   }
 
-  const saveCircled = () => {
-    circledTail = circledTail.then(() => db.doc(`data/users/${S.me}/circled`).set({ ids: [...S.circled] })).catch(() => {});
+  const saveSaved = () => {
+    savedTail = savedTail.then(() => db.doc(`data/users/${S.me}/saved`).set({ ids: [...S.saved] })).catch(() => {});
   };
 
-  function circle(id) {
-    const on = !S.circled.has(id);
-    on ? S.circled.add(id) : S.circled.delete(id);
-    if (db && S.me) circledLoaded ? saveCircled() : early.set(id, on);
-    else local.set("circled", [...S.circled]);
+  function save(id) {
+    const on = !S.saved.has(id);
+    on ? S.saved.add(id) : S.saved.delete(id);
+    if (db && S.me) savedLoaded ? saveSaved() : early.set(id, on);
+    else local.set("saved", [...S.saved]);
     changed();
     return on;
   }
 
+  const when = (s) => s.at ?? Date.parse(s.date) ?? 0; // newest post first
   const where = (set) => (set.hidden ? `data/users/${S.me}/set-${set.id}` : `people/${S.me}/sets/${set.id}`);
   const strip = ({ id, by, hidden, ...rest }) => JSON.parse(JSON.stringify(rest));
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 
   return {
-    S, local, start, circle, newId,
+    S, local, start, save, newId,
     canPost: () => !!(db && assets && S.me && S.canWrite !== false),
     canHang: () => !!(db && S.me && S.canWrite !== false),
     mine: (x) => x.by === S.me || (S.owner && x.by === SEED.person.id),
     editable: (x) => x.by === S.me && !!S.me,
-    sets: () => [...sets.values(), ...priv.values(), ...seedSets].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    sets: () => [...sets.values(), ...priv.values(), ...seedSets].sort((a, b) => when(b) - when(a)),
     shows: () => [...shows.values(), ...seedShows],
+    notes: (key) => [...notes.values()].filter((n) => n.on === key).sort((a, b) => a.at - b.at),
+    addNote: (on, text) => db.doc(`people/${S.me}/notes/${newId()}`).set({ on, text, at: Date.now() }),
+    dropNote: (n) => db.doc(`people/${S.me}/notes/${n.id}`).delete(),
     person: (id) => S.people.get(id) ?? {},
     upload: async (blob) => (await assets.upload(blob)).id,
     async saveSet(set, was) {
