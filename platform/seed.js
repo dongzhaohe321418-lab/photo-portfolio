@@ -71,7 +71,7 @@ const SEED = {
     ] },
   ],
   shows: [
-    {"id": "light", "name": "光与影", "wall": "white", "ids": ["valley-road", "dsc-2869", "dsc-3050", "dsc-3240", "dsc-2637", "img-9355", "img-4899", "dsc-0216", "dsc-4634"]},
+    {"id": "light", "name": "从米尔福德到伊利", "wall": "white", "ids": ["valley-road", "dsc-2869", "dsc-3050", "dsc-3240", "dsc-2637", "img-9355", "img-4899", "dsc-0216", "dsc-4634"]},
     {"id": "after-dark", "name": "天黑以后", "wall": "dark", "ids": ["dsc-3143", "dsc-3747", "dsc-3714", "dsc-0863", "dsc-0185", "dsc-0187", "img-5551", "dsc-4700"]},
   ],
 };

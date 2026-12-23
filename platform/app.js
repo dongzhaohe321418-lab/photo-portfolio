@@ -44,7 +44,7 @@ function drawDaily() {
     (shown.length ? `<div class="list">${shown.map((s, n) => {
       const c = s.photos[0], key = `${s.by}/${s.id}`;
       return `<article class="set"><button type="button" class="set-cover" data-act="daily" data-n="${n}" data-i="0" aria-label="全屏看：${esc(s.title)}，${s.photos.length} 张">
-        <img src="${large(c)}" width="${c.w}" height="${c.h}" alt="${esc(c.t || s.title)}" ${n > 1 ? 'loading="lazy"' : ""} style="background:${color(c)}"></button>
+        <img src="${large(c)}" width="${c.w}" height="${c.h}" alt="${esc(c.t || s.title)}" ${n > 1 ? 'loading="lazy"' : ""} style="--r:${ratio(c)};background:${color(c)}"></button>
         <div class="set-head"><div><h2 class="${seen.has(key) ? "" : "unseen"}">${esc(s.title)}</h2><p>${esc(name(s.by))}${s.place ? "，" + esc(s.place) : ""}${stock(s) ? "，" + esc(stock(s)) : ""}</p></div><p class="date">${day(s.date)}</p></div>
         ${s.photos.length > 1 ? `<div class="film">${film(s.photos.map((p) => p.id), { act: "daily", attr: `data-n="${n}"` })}</div>` : ""}</article>`;
     }).join("")}</div>` : `<div class="empty"><p>${medium === "film" ? "还没有人发胶片。" : "这里还没有照片。"}</p><button type="button" class="main" data-act="post">发第一组</button></div>`);
@@ -297,7 +297,7 @@ $("post").addEventListener("input", () => {
 const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 async function readExif(file) {
   try {
-    if (!window.exifr) await script("https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js");
+    if (!window.exifr) await script("vendor/exifr-lite.js");
     const x = (await window.exifr.parse(file, { pick: ["Model", "LensModel", "FocalLength", "FNumber", "ExposureTime", "ISO", "DateTimeOriginal"], reviveValues: false })) ?? {};
     const t = x.ExposureTime, d = /^(\d{4}):(\d\d):(\d\d)/.exec(x.DateTimeOriginal ?? "");
     return {

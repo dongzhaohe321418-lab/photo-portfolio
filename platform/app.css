@@ -37,7 +37,7 @@ main { max-width: 1240px; margin: auto; padding-bottom: 96px; }
 /* A set: cover at its own shape, then its strip of film */
 #daily .list { display: grid; gap: 44px; }
 .set-cover { display: block; width: 100%; position: relative; }
-.set-cover img { width: 100%; height: auto; max-height: 82svh; object-fit: contain; background: var(--film); }
+.set-cover img { width: min(100%, calc(var(--tall, 82svh) * var(--r))); height: auto; aspect-ratio: var(--r); margin: auto; }
 .set-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px var(--gutter) 10px; }
 .set-head h2 { font-size: 20px; }
 .set-head p { color: var(--quiet); font-size: 14px; }
@@ -45,7 +45,7 @@ main { max-width: 1240px; margin: auto; padding-bottom: 96px; }
 .unseen::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pencil); margin-right: 8px; vertical-align: 3px; }
 
 /* Film: gate, perforations and edge print. Holes show whatever is behind. */
-.film { --h: 62px; --hole: var(--bg); display: flex; overflow-x: auto; scrollbar-width: none; }
+.film { --h: 62px; --hole: light-dark(#fff, #8f8d87); display: flex; overflow-x: auto; scrollbar-width: none; }
 .film::-webkit-scrollbar { display: none; }
 .film .fr { position: relative; flex: none; padding: 0 3px; background: var(--film); color: var(--edge); font: 600 10px/13px "Barlow Semi Condensed", sans-serif; text-align: left; }
 .film .fr::before, .film .fr::after { content: ""; position: absolute; left: 0; right: 0; height: 6px; background: linear-gradient(90deg, transparent 2.5px, var(--hole) 2.5px 8.5px, transparent 8.5px) 0 0 / 11px 6px round; }
@@ -123,7 +123,7 @@ main { max-width: 1240px; margin: auto; padding-bottom: 96px; }
 #v-circle { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; font-size: 14px; }
 #v-circle svg { stroke-width: 2.2; }
 #v-circle[aria-pressed="true"] { color: #ff6a5a; }
-#v-film { --h: 40px; padding: 0 calc(50% - 30px); }
+#v-film { --h: 40px; --hole: #a9a7a1; padding: 0 calc(50% - 30px); }
 #v-film .fr { opacity: 0.5; }
 #v-film .fr[aria-current] { opacity: 1; }
 #v-film .fr[aria-current] .gate::after { content: ""; position: absolute; left: 0; bottom: -2px; height: 3px; width: 100%; background: var(--edge); transform-origin: left; }
@@ -192,7 +192,8 @@ dialog :is(input:not([type="radio"], [type="checkbox"], [type="file"]), select) 
   .page { padding-top: 14px; }
   #daily .list { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 var(--gutter); column-gap: 32px; row-gap: 56px; align-items: start; }
   #daily .set :is(.set-head, .film) { padding-left: 0; padding-right: 0; }
-  .set-cover img { max-height: 620px; }
+  .set-cover { --tall: 560px; }
+  .set-cover img { margin: 0; }
   #shows .cards { padding: 0 var(--gutter); }
   .card .meta { padding-left: 0; padding-right: 0; }
   .card .wall { height: 340px; padding-bottom: 54px; gap: 44px; }
